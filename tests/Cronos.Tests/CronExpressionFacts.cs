@@ -2449,7 +2449,7 @@ namespace Cronos.Tests
         public void GetNextOccurrence_ReturnsAGreaterValue_EvenWhenMillisecondTruncationRuleIsAppliedDueToDST()
         {
             var expression = CronExpression.Parse("* * * * * *", CronFormat.IncludeSeconds);
-            var fromInstant = DateTimeOffset.Parse("2021-03-25 23:59:59.9999999 +02:00");
+            var fromInstant = DateTimeOffset.Parse("2021-03-25 23:59:59.9999999 +02:00", CultureInfo.InvariantCulture);
 
             var nextInstant = expression.GetNextOccurrence(fromInstant, JordanTimeZone, inclusive: true);
 
