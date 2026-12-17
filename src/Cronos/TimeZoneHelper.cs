@@ -52,10 +52,7 @@ namespace Cronos
             var dstTransitionDateTime = new DateTime(invalidDateTime.Year, invalidDateTime.Month, invalidDateTime.Day,
                 invalidDateTime.Hour, invalidDateTime.Minute, 0, 0, invalidDateTime.Kind);
 
-            while (zone.IsInvalidTime(dstTransitionDateTime))
-            {
-                dstTransitionDateTime = dstTransitionDateTime.AddMinutes(1);
-            }
+            dstTransitionDateTime = SkipMinutes(zone, dstTransitionDateTime, 1, IsInvalid);
 
             var dstOffset = zone.GetUtcOffset(dstTransitionDateTime);
 
@@ -67,10 +64,7 @@ namespace Cronos
             var dstTransitionDateTime = new DateTime(invalidDateTime.Year, invalidDateTime.Month, invalidDateTime.Day,
                 invalidDateTime.Hour, invalidDateTime.Minute, 0, 0, invalidDateTime.Kind);
 
-            while (zone.IsInvalidTime(dstTransitionDateTime))
-            {
-                dstTransitionDateTime = dstTransitionDateTime.AddMinutes(-1);
-            }
+            dstTransitionDateTime = SkipMinutes(zone, dstTransitionDateTime, -1, IsInvalid);
 
             var standardOffset = zone.GetUtcOffset(dstTransitionDateTime);
             var lastValidSecond = dstTransitionDateTime.AddMinutes(1).AddSeconds(-1);
@@ -111,12 +105,60 @@ namespace Cronos
             var dstTransitionDateTime = new DateTime(ambiguousDateTime.Year, ambiguousDateTime.Month, ambiguousDateTime.Day,
                 ambiguousDateTime.Hour, ambiguousDateTime.Minute, 0, 0, ambiguousDateTime.Kind);
 
-            while (zone.IsAmbiguousTime(dstTransitionDateTime))
-            {
-                dstTransitionDateTime = dstTransitionDateTime.AddMinutes(1);
-            }
+            dstTransitionDateTime = SkipMinutes(zone, dstTransitionDateTime, 1, IsAmbiguous);
 
             return dstTransitionDateTime;
+        }
+
+        private static readonly Func<TimeZoneInfo, DateTime, bool> IsInvalid = (zone, dateTime) => zone.IsInvalidTime(dateTime);
+        private static readonly Func<TimeZoneInfo, DateTime, bool> IsAmbiguous = (zone, dateTime) => zone.IsAmbiguousTime(dateTime);
+
+        // Returns the first minute in the given direction for which skip is false.
+        // Invalid and ambiguous times are one contiguous interval, so the search doubles
+        // the step until it leaves the interval, then does a binary search. The result is
+        // the same as a walk of one minute at a time, which is still used near the DateTime limits.
+        private static DateTime SkipMinutes(TimeZoneInfo zone, DateTime dateTime, int direction, Func<TimeZoneInfo, DateTime, bool> skip)
+        {
+            if (!skip(zone, dateTime)) return dateTime;
+
+            var inside = dateTime;
+            DateTime outside;
+            var step = 1L;
+
+            while (true)
+            {
+                var room = direction > 0 ? DateTime.MaxValue.Ticks - inside.Ticks : inside.Ticks - DateTime.MinValue.Ticks;
+                if (room < step * TimeSpan.TicksPerMinute)
+                {
+                    while (skip(zone, inside)) inside = inside.AddMinutes(direction);
+                    return inside;
+                }
+
+                outside = inside.AddTicks(direction * step * TimeSpan.TicksPerMinute);
+                if (!skip(zone, outside)) break;
+
+                inside = outside;
+                step <<= 1;
+            }
+
+            while (step > 1)
+            {
+                var half = step >> 1;
+                var middle = inside.AddTicks(direction * half * TimeSpan.TicksPerMinute);
+
+                if (skip(zone, middle))
+                {
+                    inside = middle;
+                    step -= half;
+                }
+                else
+                {
+                    outside = middle;
+                    step = half;
+                }
+            }
+
+            return outside;
         }
     }
 }
