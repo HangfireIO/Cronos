@@ -358,6 +358,12 @@ namespace Cronos.Tests
         [InlineData("* * * * w      ", CronFormat.Standard, "Days of week")]
         [InlineData("* * * * LW     ", CronFormat.Standard, "Days of week")]
         [InlineData("* * * * lw     ", CronFormat.Standard, "Days of week")]
+        [InlineData("* * * * 4L-    ", CronFormat.Standard, "Days of week")]
+        [InlineData("* * * * 4L--1  ", CronFormat.Standard, "Days of week")]
+        [InlineData("* * * * THUL-31", CronFormat.Standard, "Days of week")]
+        [InlineData("* * * * 4L-2W  ", CronFormat.Standard, "Days of week")]
+        [InlineData("* * * * 4L-2,5 ", CronFormat.Standard, "Days of week")]
+        [InlineData("* * * * 4#2-1  ", CronFormat.Standard, "Days of week")]
 
         [InlineData("* * * * * 8      ", CronFormat.IncludeSeconds, "Days of week")]
         [InlineData("* * * * * -1     ", CronFormat.IncludeSeconds, "Days of week")]
@@ -1011,6 +1017,7 @@ namespace Cronos.Tests
         [InlineData("* * * * * SATL", "2017-01-01", "2017-01-28")]
         [InlineData("* * * * * 7L  ", "2017-01-29", "2017-01-29")]
         [InlineData("* * * * * 7L  ", "2016-12-31", "2017-01-29")]
+        [InlineData("0 0 8 * * THUL-3", "2026-03-01", "2026-03-23 08:00")]
         // ReSharper restore StringLiteralTypo
 
         // Support '#' in day of week field.
@@ -2247,6 +2254,11 @@ namespace Cronos.Tests
         [InlineData("* * * * 6L", "2017-01-01", "2017-01-28")]
         [InlineData("* * * * 7L", "2017-01-29", "2017-01-29")]
         [InlineData("* * * * 7L", "2016-12-31", "2017-01-29")]
+        [InlineData("0 8 * * tHul-3", "2026-03-24", "2026-04-27 08:00")]
+        [InlineData("0 8 L-8 * THUL-3", "2026-03-23 08:00", "2026-03-23 08:00")]
+        [InlineData("0 8 * * THUL-26", "2026-02-01", "2026-04-04 08:00")]
+        [InlineData("0 8 * FEB 4L-28", "2023-01-01", "2024-02-01 08:00")]
+        [InlineData("0 8 * * 7L-30", "2026-02-01", "2026-05-01 08:00")]
 
         // Support '#' in day of week field.
 
@@ -2873,6 +2885,8 @@ namespace Cronos.Tests
         [InlineData("* * * * 5-2", "* * * * 0-2,5-7")]
         [InlineData("* * * * 5-2", "* * * * 0-2,5-6")]
         [InlineData("* * * * 5-2", "* * * * 1-2,5-7")]
+        [InlineData("* * * * THUL-0", "* * * * 4L")]
+        [InlineData("* * * * SUNL-3", "* * * * 7L-3")]
 
         [InlineData("* * * * FRI-TUE", "* * * * FRI-TUE        ")]
         [InlineData("* * * * FRI-TUE", "* * * * SUN-TUE,FRI-SUN")]
@@ -2910,6 +2924,8 @@ namespace Cronos.Tests
         [InlineData("* * 31 1 *", "* * L    1 *")]
         [InlineData("* * L  * *", "* * LW   * *")]
         [InlineData("* * LW * *", "* * L-1W * *")]
+        [InlineData("* * * * 4L-3", "* * * * 4L-4")]
+        [InlineData("* * * * 4L-3", "* * * * 4#3")]
         [InlineData("* * *  * 0", "* * L-1W * 0#1")]
         public void Equals_ReturnsFalse_WhenCronExpressionsAreNotEqual(string leftExpression, string rightExpression)
         {
@@ -3061,6 +3077,9 @@ namespace Cronos.Tests
         [InlineData("* * * * 1-6/5", "* * * * 1,6    ", CronFormat.Standard)]
 
         [InlineData("* * * * 0L ", "* * * * 0L ", CronFormat.Standard)]
+        [InlineData("0 8 * * THUL-0", "0 8 * * 4L", CronFormat.Standard)]
+        [InlineData("0 8 * * 7L-3", "0 8 * * 0L-3", CronFormat.Standard)]
+        [InlineData("0 8 L-8 * THUL-3", "0 8 L-8 * 4L-3", CronFormat.Standard)]
         [InlineData("* * * * 5#1", "* * * * 5#1", CronFormat.Standard)]
 
         // ReSharper disable once StringLiteralTypo

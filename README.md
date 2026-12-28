@@ -155,6 +155,8 @@ Most expressions you can describe using base characters. If you want to deal wit
 
 **`L`** stands for "last". When used in the day-of-week field, it allows you to specify constructs such as *the last Friday* (`5L`or `FRIL`). In the day-of-month field, it specifies the last day of the month.
 
+The day-of-week field also accepts an offset of 0 to 30 calendar days, just like `L-n` in the day-of-month field. For example, `THUL-3` (or `4L-3`) selects the Monday three days before the last Thursday of the month. Cronos skips a month if the result would fall before its first day. A day-of-month constraint applies to the resulting date.
+
 **`W`** in day-of-month field is the nearest weekday. Use `W`  with single value (not ranges, steps or `*`) to define *the nearest weekday* to the given day. In this case there are two base rules to determine occurrence: we should shift to **the nearest weekday** and **can't shift to different month**. Thus if given day is Saturday we shift to Friday, if it is Sunday we shift to Monday. **But** if given day is **the 1st day of month** (e.g. `0 0 1W * *`) and it is Saturday we shift to the 3rd Monday, if given day is **last day of month** (`0 0 31W 0 0`) and it is Sunday we shift to that Friday. Mix `L` (optionally with offset) and `W` characters to specify *last weekday of month* `LW` or more complex like `L-5W`.
 
 **`#`** in day-of-week field allows to specify constructs such as *second Saturday* (`6#2` or `SAT#2`).
@@ -216,7 +218,7 @@ day-of-month ::= '*' [step] | '?' [step] | 'H' [step] | lastday | value [ 'W' | 
         name ::= month-name | dow-name
   month-name ::= 'JAN' | 'FEB' | 'MAR' | 'APR' | 'MAY' | 'JUN' | 'JUL' | 'AUG' | 'SEP' | 'OCT' | 'NOV' | 'DEC'
     dow-name ::= 'SUN' | 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT'
-     dowspec ::= 'L' | '#' number
+     dowspec ::= 'L' ['-' number] | '#' number
      lastday ::= 'L' ['-' number] ['W']
       number ::= digit | number digit
        space ::= ' ' | '\t'

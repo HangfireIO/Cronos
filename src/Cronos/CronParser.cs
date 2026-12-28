@@ -51,7 +51,7 @@ namespace Cronos
                 }
 
                 ulong  second = default;
-                byte  nthDayOfWeek = default;
+                byte  dayOfWeekArgument = default;
                 byte  lastMonthOffset = default;
 
                 CronExpressionFlag flags = default;
@@ -80,7 +80,7 @@ namespace Cronos
                 var month = (ushort)ParseField(CronField.Months, ref pointer, ref flags, rng);
                 ParseWhiteSpace(CronField.Months, ref pointer);
 
-                var dayOfWeek = (byte)ParseDayOfWeek(ref pointer, ref flags, ref nthDayOfWeek, rng);
+                var dayOfWeek = (byte)ParseDayOfWeek(ref pointer, ref flags, ref dayOfWeekArgument, rng);
                 ParseEndOfString(ref pointer);
 
                 // Make Sundays equivalent.
@@ -96,7 +96,7 @@ namespace Cronos
                     dayOfMonth,
                     month,
                     dayOfWeek,
-                    nthDayOfWeek,
+                    dayOfWeekArgument,
                     lastMonthOffset,
                     flags);
             }
@@ -316,7 +316,7 @@ namespace Cronos
             return bits;
         }
 
-        private static unsafe ulong ParseDayOfWeek(ref char* pointer, ref CronExpressionFlag flags, ref byte nthWeekDay, Random? rng)
+        private static unsafe ulong ParseDayOfWeek(ref char* pointer, ref CronExpressionFlag flags, ref byte dayOfWeekArgument, Random? rng)
         {
             var field = CronField.DaysOfWeek;
             if (Accept(ref pointer, '*') || Accept(ref pointer, '?')) return ParseStar(field, ref pointer);
@@ -325,8 +325,8 @@ namespace Cronos
 
             var dayOfWeek = ParseValue(field, ref pointer);
 
-            if (AcceptCharacter(ref pointer, 'L')) return ParseLastWeekDay(dayOfWeek, ref flags);
-            if (Accept(ref pointer, '#')) return ParseNthWeekDay(field, ref pointer, dayOfWeek, ref flags, out nthWeekDay);
+            if (AcceptCharacter(ref pointer, 'L')) return ParseLastWeekDay(field, ref pointer, dayOfWeek, ref flags, out dayOfWeekArgument);
+            if (Accept(ref pointer, '#')) return ParseNthWeekDay(field, ref pointer, dayOfWeek, ref flags, out dayOfWeekArgument);
 
             var bits = ParseRange(field, ref pointer, dayOfWeek, ref flags);
             if (Accept(ref pointer, ',')) bits |= ParseList(field, ref pointer, ref flags);
@@ -415,7 +415,7 @@ namespace Cronos
         {
             flags |= CronExpressionFlag.DayOfMonthLast;
 
-            if (Accept(ref pointer, '-')) lastMonthOffset = (byte)ParseNumber(field, ref pointer, 0, field.Last - 1);
+            lastMonthOffset = ParseDayOffset(field, ref pointer);
             if (AcceptCharacter(ref pointer, 'W')) flags |= CronExpressionFlag.NearestWeekday;
             return field.AllBits;
         }
@@ -427,10 +427,17 @@ namespace Cronos
             return GetBit(dayOfWeek);
         }
 
-        private static ulong ParseLastWeekDay(int dayOfWeek, ref CronExpressionFlag flags)
+        private static unsafe ulong ParseLastWeekDay(CronField field, ref char* pointer, int dayOfWeek, ref CronExpressionFlag flags, out byte offset)
         {
+            offset = ParseDayOffset(field, ref pointer);
             flags |= CronExpressionFlag.DayOfWeekLast;
             return GetBit(dayOfWeek);
+        }
+
+        private static unsafe byte ParseDayOffset(CronField field, ref char* pointer)
+        {
+            if (!Accept(ref pointer, '-')) return 0;
+            return (byte)ParseNumber(field, ref pointer, 0, CronField.DaysOfMonth.Last - 1);
         }
 
         private static unsafe bool Accept(ref char* pointer, char character)
