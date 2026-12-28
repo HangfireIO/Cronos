@@ -186,6 +186,10 @@ namespace Cronos.Tests
         [InlineData("0 0 1W * *", "2017-03-03 00:00:00", "2017-03-01 00:00:00")]
         [InlineData("0 0 LW * *", "2017-04-01 00:00:00", "2017-03-31 00:00:00")]
         [InlineData("0 0 * * 6#3", "2017-03-19 00:00:00", "2017-03-18 00:00:00")]
+        [InlineData("0 8 * * THUL-3", "2026-04-01 00:00", "2026-03-23 08:00")]
+        [InlineData("0 8 26 * THUL-3", "2026-04-01 00:00", "2026-01-26 08:00")]
+        [InlineData("0 8 L-28W * THUL-24", "2021-03-01 00:00", "2021-01-04 08:00")]
+        [InlineData("0 8 L-28 * THUL-25", "2021-03-01 00:00", "2021-01-03 08:00")]
         public void GetPreviousOccurrence_ReturnsCorrectDate_ForSpecialDayModifiers(string cronExpression, string fromString, string expectedString)
         {
             var expression = CronExpression.Parse(cronExpression);

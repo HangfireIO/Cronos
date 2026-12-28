@@ -141,7 +141,7 @@ namespace Cronos
         private readonly ushort _month;      // 12 bits -> from 1 bit to 12 bit
         private readonly byte  _dayOfWeek;  // 8 bits  -> from 0 bit to 7 bit
 
-        private readonly byte  _nthDayOfWeek;
+        private readonly byte  _dayOfWeekArgument; // Occurrence for #n or days before the last weekday for L-n.
         private readonly byte  _lastMonthOffset;
 
         private readonly CronExpressionFlag _flags;
@@ -153,7 +153,7 @@ namespace Cronos
             uint dayOfMonth,
             ushort month,
             byte dayOfWeek,
-            byte nthDayOfWeek,
+            byte dayOfWeekArgument,
             byte lastMonthOffset,
             CronExpressionFlag flags)
         {
@@ -163,7 +163,7 @@ namespace Cronos
             _dayOfMonth = dayOfMonth;
             _month = month;
             _dayOfWeek = dayOfWeek;
-            _nthDayOfWeek = nthDayOfWeek;
+            _dayOfWeekArgument = dayOfWeekArgument;
             _lastMonthOffset = lastMonthOffset;
             _flags = flags;
         }
@@ -606,7 +606,7 @@ namespace Cronos
                    _dayOfMonth == other._dayOfMonth &&
                    _month == other._month &&
                    _dayOfWeek == other._dayOfWeek &&
-                   _nthDayOfWeek == other._nthDayOfWeek &&
+                   _dayOfWeekArgument == other._dayOfWeekArgument &&
                    _lastMonthOffset == other._lastMonthOffset &&
                    _flags == other._flags;
         }
@@ -639,7 +639,7 @@ namespace Cronos
                 hashCode = (hashCode * 397) ^ _dayOfMonth.GetHashCode();
                 hashCode = (hashCode * 397) ^ _month.GetHashCode();
                 hashCode = (hashCode * 397) ^ _dayOfWeek.GetHashCode();
-                hashCode = (hashCode * 397) ^ _nthDayOfWeek.GetHashCode();
+                hashCode = (hashCode * 397) ^ _dayOfWeekArgument.GetHashCode();
                 hashCode = (hashCode * 397) ^ _lastMonthOffset.GetHashCode();
                 hashCode = (hashCode * 397) ^ (int)_flags;
 
@@ -1146,8 +1146,21 @@ namespace Cronos
 
         private bool IsDayOfWeekMatch(int year, int month, int day)
         {
-            if (HasFlag(CronExpressionFlag.DayOfWeekLast) && !CalendarHelper.IsLastDayOfWeek(year, month, day) ||
-                HasFlag(CronExpressionFlag.NthDayOfWeek) && !CalendarHelper.IsNthDayOfWeek(day, _nthDayOfWeek))
+            if (HasFlag(CronExpressionFlag.DayOfWeekLast))
+            {
+                if (_dayOfWeekArgument != 0)
+                {
+                    var daysInMonth = CalendarHelper.GetDaysInMonth(year, month);
+                    // The day-of-month L-n must exist before any W adjustment.
+                    if (_lastMonthOffset >= daysInMonth) return false;
+
+                    day += _dayOfWeekArgument;
+                    if (day > daysInMonth) return false;
+                }
+
+                if (!CalendarHelper.IsLastDayOfWeek(year, month, day)) return false;
+            }
+            else if (HasFlag(CronExpressionFlag.NthDayOfWeek) && !CalendarHelper.IsNthDayOfWeek(day, _dayOfWeekArgument))
             {
                 return false;
             }
@@ -1213,12 +1226,17 @@ namespace Cronos
             return expressionBuilder;
         }
 
+        private static void AppendLastDay(StringBuilder expressionBuilder, byte offset)
+        {
+            expressionBuilder.Append('L');
+            if (offset != 0) expressionBuilder.Append(String.Format(CultureInfo.InvariantCulture, "-{0}", offset));
+        }
+
         private StringBuilder AppendDayOfMonth(StringBuilder expressionBuilder, uint domValue)
         {
             if (HasFlag(CronExpressionFlag.DayOfMonthLast))
             {
-                expressionBuilder.Append('L');
-                if (_lastMonthOffset != 0) expressionBuilder.Append(String.Format(CultureInfo.InvariantCulture, "-{0}", _lastMonthOffset));
+                AppendLastDay(expressionBuilder, _lastMonthOffset);
             }
             else
             {
@@ -1234,8 +1252,8 @@ namespace Cronos
         {
             AppendFieldValue(expressionBuilder, CronField.DaysOfWeek, dowValue);
 
-            if (HasFlag(CronExpressionFlag.DayOfWeekLast)) expressionBuilder.Append('L');
-            else if (HasFlag(CronExpressionFlag.NthDayOfWeek)) expressionBuilder.Append(String.Format(CultureInfo.InvariantCulture, "#{0}", _nthDayOfWeek));
+            if (HasFlag(CronExpressionFlag.DayOfWeekLast)) AppendLastDay(expressionBuilder, _dayOfWeekArgument);
+            else if (HasFlag(CronExpressionFlag.NthDayOfWeek)) expressionBuilder.Append(String.Format(CultureInfo.InvariantCulture, "#{0}", _dayOfWeekArgument));
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
